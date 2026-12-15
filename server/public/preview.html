@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>小学生 - 单词消消乐</title>
+  <style>
+    :root {
+      --red: #e53935;
+      --red-light: #ffebee;
+      --blue: #1a73e8;
+      --bg: #f6f8fc;
+      --card: #ffffff;
+      --text: #222222;
+      --muted: #667085;
+      --ok: #2e7d32;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      background: linear-gradient(135deg, #fff5f5 0%, #ffffff 100%);
+      border-bottom: 1px solid #f0e4e4;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; box-shadow: 0 2px 6px rgba(229,57,53,.2); }
+    .brand-title { font-size: 18px; font-weight: 800; color: #c62828; line-height: 1.1; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .pill-btn {
+      border: 1px solid #e0e6ef;
+      background: #fff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+    .pill-btn.active { background: var(--red); color: #fff; border-color: var(--red); }
+
+    .container {
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 12px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel {
+      background: #fff;
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, .05);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    select, input[type="text"] {
+      border: 1px solid #d7dfeb;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+    select { flex: 1; min-width: 140px; }
+
+    .level-pills { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+    .primary-btn {
+      background: linear-gradient(135deg, #e53935, #c62828);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(229,57,53,.28);
+      transition: transform .1s;
+    }
+    .primary-btn:active { transform: scale(.96); }
+
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+    .hud-box {
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 8px 6px;
+    }
+    .hud-label { font-size: 11px; color: var(--muted); }
+    .hud-val { font-size: 18px; font-weight: 800; color: var(--text); margin-top: 2px; }
+    .hud-val.combo { color: #e53935; }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 4px 0;
+    }
+    .cell {
+      aspect-ratio: 1;
+      min-height: 76px;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, .08);
+      border: 2px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform .1s, opacity .2s, background-color .15s, border-color .15s;
+      position: relative;
+    }
+    .cell:active { transform: scale(.95); }
+    .cell.empty { visibility: hidden; pointer-events: none; }
+    .cell.selected { border-color: var(--blue); background: #eef6ff; transform: translateY(-2px); }
+    .cell.flipped { background: #eef6ff; border-color: #90caf9; }
+    .cell.hidden-back {
+      background: linear-gradient(135deg, #ff8a80, #e53935);
+      color: #fff;
+    }
+    .cell.hidden-back::after {
+      content: "★";
+      font-size: 24px;
+      opacity: .9;
+    }
+    .cell.matched { opacity: 0; transform: scale(.55); pointer-events: none; }
+    .cell.wrong { animation: shake .38s; background: #ffebee; border-color: #ef5350; }
+
+    .txt {
+      font-weight: 700;
+      word-break: break-word;
+      line-height: 1.2;
+      font-size: clamp(12px, 3.6vw, 16px);
+    }
+    .txt.small { font-size: clamp(11px, 3vw, 13px); }
+    .txt.en { color: #1565c0; }
+    .txt.zh { color: #263238; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .tabs {
+      display: flex;
+      background: #fff;
+      border-top: 1px solid #e8edf5;
+      padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+      gap: 8px;
+      justify-content: space-around;
+    }
+    .tab-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 8px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--red-light); color: var(--red); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(15, 23, 42, .45);
+      display: none; align-items: center; justify-content: center;
+      padding: 18px; z-index: 99;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 20px; padding: 20px;
+      width: 100%; max-width: 380px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.22);
+      text-align: center;
+    }
+    .mistake-list {
+      text-align: left; max-height: 180px; overflow-y: auto;
+      margin: 12px 0; border-top: 1px solid #f1f5f9; padding-top: 8px;
+    }
+    .mistake-item {
+      display: flex; justify-content: space-between; padding: 6px 0;
+      border-bottom: 1px dashed #f1f5f9; font-size: 14px;
+    }
+    .list-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px;
+    }
+    .badge {
+      background: var(--red-light); color: var(--red);
+      border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700;
+    }
+
+    .arcade-banner {
+      background: linear-gradient(135deg, #e53935 0%, #ff7043 100%);
+      color: #fff;
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 6px 18px rgba(229, 57, 53, .25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .arcade-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .game-card {
+      background: #fff;
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, .06);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform .12s, border-color .15s;
+    }
+    .game-card:active { transform: scale(.96); }
+    .game-card.playable:hover { border-color: #ffcdd2; }
+    .game-card.coming { opacity: .68; cursor: default; }
+    .game-icon {
+      width: 48px; height: 48px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px;
+    }
+    .game-name { font-size: 16px; font-weight: 800; color: #1e293b; }
+    .game-desc { font-size: 12px; color: #64748b; line-height: 1.35; }
+    .math-q {
+      font-size: 34px; font-weight: 900; text-align: center;
+      color: #1e293b; padding: 20px 0;
+    }
+    .math-opts {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+    }
+    .math-opt-btn {
+      background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 14px;
+      padding: 16px; font-size: 22px; font-weight: 800; color: #1e293b;
+      cursor: pointer; transition: transform .1s, background .15s;
+    }
+    .math-opt-btn:active { transform: scale(.96); }
+    .math-opt-btn.ok { background: #e8f5e9; border-color: #4caf50; color: #2e7d32; }
+    .math-opt-btn.err { background: #ffebee; border-color: #ef5350; color: #c62828; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo.jpg" alt="小学生" />
+      <div>
+        <div class="brand-title">小学生</div>
+        <div class="brand-sub" id="playerLabel">红领巾游戏机</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button class="pill-btn" id="netBadge" style="display:none;background:#fff3e0;border-color:#ffcc80;color:#e65100;" onclick="retryOnline()">离线模式 · 重连</button>
+      <button class="pill-btn active" id="voiceBtn" onclick="toggleVoice()">发音: 开</button>
+    </div>
+  </header>
+
+  <main class="container" id="tab-arcade">
+    <section class="arcade-banner">
+      <div>
+        <div style="font-size:19px;font-weight:900;">🎮 小学生游戏机</div>
+        <div style="font-size:12px;opacity:.92;margin-top:4px;">边玩边学，挑一个游戏开始吧！</div>
+      </div>
+      <div style="font-size:32px;">🕹️</div>
+    </section>
+
+    <section class="arcade-grid">
+      <div class="game-card playable" onclick="openWordGame(false)">
+        <div class="game-icon" style="background:#ffebee;">🔤</div>
+        <div>
+          <div class="game-name">单词消消乐</div>
+          <div class="game-desc">1-6年级英语词库配对消除，支持好友 1v1 对战</div>
+        </div>
+        <span class="badge" style="align-self:flex-start;">点击游玩</span>
+      </div>
+
+      <div class="game-card playable" onclick="openWordGame(true)">
+        <div class="game-icon" style="background:#eef6ff;">🃏</div>
+        <div>
+          <div class="game-name">记忆翻牌</div>
+          <div class="game-desc">背面翻牌找中英文配对，锻炼记忆与专注力</div>
+        </div>
+        <span class="badge" style="align-self:flex-start;background:#eef6ff;color:#1565c0;">点击游玩</span>
+      </div>
+
+      <div class="game-card playable" onclick="openMathGame()">
+        <div class="game-icon" style="background:#e8f5e9;">🧮</div>
+        <div>
+          <div class="game-name">口算大冒险</div>
+          <div class="game-desc">加减乘除趣味闯关，10 题极速连击挑战</div>
+        </div>
+        <span class="badge" style="align-self:flex-start;background:#e8f5e9;color:#2e7d32;">点击游玩</span>
+      </div>
+
+      <div class="game-card coming">
+        <div class="game-icon" style="background:#f1f5f9;">🚀</div>
+        <div>
+          <div class="game-name">更多游戏</div>
+          <div class="game-desc">成语接龙、古诗拼图等新卡带持续扩充中</div>
+        </div>
+        <span class="badge" style="align-self:flex-start;background:#f1f5f9;color:#64748b;">敬请期待</span>
+      </div>
+    </section>
+  </main>
+
+  <main class="container" id="tab-game" style="display:none;">
+    <section class="panel" style="padding:8px 12px;">
+      <div class="controls-row">
+        <button class="pill-btn" onclick="backToArcade()">← 返回游戏机</button>
+        <span style="font-size:13px;font-weight:800;color:#c62828;">单词消消乐</span>
+      </div>
+    </section>
+    <section class="panel" id="duelBanner" style="display:none;background:linear-gradient(135deg,#fff1f2,#ffe4e6);border:1px solid #fecdd3;">
+      <div class="controls-row">
+        <div style="font-weight:800;color:#be123c;" id="duelBannerText">⚔️ 好友对战中</div>
+        <button class="pill-btn" onclick="exitDuel()">退出对战</button>
+      </div>
+    </section>
+
+    <section class="panel" id="soloControls">
+      <div class="controls-row">
+        <select id="bookSelect"></select>
+        <button class="primary-btn" onclick="startGame()">开始闯关</button>
+      </div>
+      <div class="level-pills">
+        <button class="pill-btn active" data-count="6" onclick="setLevelCount(6, this)">第1关 (6词)</button>
+        <button class="pill-btn" data-count="8" onclick="setLevelCount(8, this)">第2关 (8词)</button>
+        <button class="pill-btn" data-count="10" onclick="setLevelCount(10, this)">第3关 (10词)</button>
+        <button class="pill-btn" id="memoryBtn" onclick="toggleMemory()">记忆翻牌: 关</button>
+      </div>
+    </section>
+
+    <section class="panel hud">
+      <div class="hud-box">
+        <div class="hud-label">当前得分</div>
+        <div class="hud-val" id="scoreVal">0</div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-label">连击倍率</div>
+        <div class="hud-val combo" id="comboVal">1.0×</div>
+      </div>
+      <div class="hud-box">
+        <div class="hud-label">用时</div>
+        <div class="hud-val" id="timeVal">0s</div>
+      </div>
+    </section>
+
+    <section class="board" id="board"></section>
+  </main>
+
+  <main class="container" id="tab-math" style="display:none;">
+    <section class="panel" style="padding:8px 12px;">
+      <div class="controls-row">
+        <button class="pill-btn" onclick="backToArcade()">← 返回游戏机</button>
+        <span style="font-size:13px;font-weight:800;color:#2e7d32;">口算大冒险</span>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="level-pills" style="margin-top:0;">
+        <button class="pill-btn active" onclick="setMathLevel(1, this)">10以内加减</button>
+        <button class="pill-btn" onclick="setMathLevel(2, this)">100以内加减</button>
+        <button class="pill-btn" onclick="setMathLevel(3, this)">表内乘除法</button>
+      </div>
+    </section>
+    <section class="panel hud">
+      <div class="hud-box"><div class="hud-label">进度</div><div class="hud-val" id="mathProgress">1/10</div></div>
+      <div class="hud-box"><div class="hud-label">得分</div><div class="hud-val" id="mathScore">0</div></div>
+      <div class="hud-box"><div class="hud-label">连对</div><div class="hud-val combo" id="mathCombo">0</div></div>
+    </section>
+    <section class="panel" id="mathBoard">
+      <div class="math-q" id="mathQuestion">3 + 5 = ?</div>
+      <div class="math-opts" id="mathOptions"></div>
+    </section>
+  </main>
+
+  <main class="container" id="tab-stats" style="display:none;">
+    <section class="panel">
+      <div style="font-weight:800;font-size:16px;margin-bottom:8px;">学习成绩单</div>
+      <div class="hud">
+        <div class="hud-box">
+          <div class="hud-label">通关次数</div>
+          <div class="hud-val" id="statGames">0</div>
+        </div>
+        <div class="hud-box">
+          <div class="hud-label">最高分</div>
+          <div class="hud-val" id="statBest">0</div>
+        </div>
+        <div class="hud-box">
+          <div class="hud-label">平均用时</div>
+          <div class="hud-val" id="statAvg">0s</div>
+        </div>
+      </div>
+    </section>
+    <section class="panel" id="mathStatsCard">
+      <div style="font-weight:800;font-size:16px;margin-bottom:8px;">口算大冒险战绩</div>
+      <div class="hud">
+        <div class="hud-box"><div class="hud-label">挑战轮数</div><div class="hud-val" id="statMathCount">0</div></div>
+        <div class="hud-box"><div class="hud-label">最高分</div><div class="hud-val" id="statMathBest">0</div></div>
+        <div class="hud-box"><div class="hud-label">最近得分</div><div class="hud-val" id="statMathLast">0</div></div>
+      </div>
+    </section>
+    <section class="panel">
+      <div style="font-weight:800;font-size:16px;margin-bottom:6px;">我的错题本</div>
+      <div id="mistakesContainer"><div style="color:#94a3b8;font-size:13px;">暂无错题，继续保持！</div></div>
+    </section>
+  </main>
+
+  <main class="container" id="tab-friends" style="display:none;">
+    <section class="panel">
+      <div style="font-weight:800;font-size:16px;margin-bottom:8px;">搜索添加好友</div>
+      <div class="controls-row">
+        <input type="text" id="friendSearchInput" style="flex:1;" placeholder="输入好友的玩家 ID 搜索" onkeydown="if(event.key==='Enter')searchFriends()" />
+        <button class="primary-btn" style="padding:8px 14px;font-size:14px;" onclick="searchFriends()">搜索</button>
+      </div>
+      <div id="friendSearchResults" style="margin-top:10px;"></div>
+    </section>
+
+    <section class="panel">
+      <div class="controls-row" style="margin-bottom:6px;">
+        <div style="font-weight:800;font-size:16px;">好友对战</div>
+        <button class="pill-btn" onclick="loadDuels()">刷新</button>
+      </div>
+      <div id="duelsContainer"><div style="color:#94a3b8;font-size:13px;">暂无对战记录，可在下方好友榜发起邀请！</div></div>
+    </section>
+
+    <section class="panel">
+      <div style="font-weight:800;font-size:16px;margin-bottom:6px;">我的好友榜</div>
+      <div id="friendsListContainer"><div style="color:#94a3b8;font-size:13px;">还没有好友，快去搜索玩家 ID 添加吧！</div></div>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button class="tab-btn active" id="navArcade" onclick="switchTab('arcade')">游戏机</button>
+    <button class="tab-btn" id="navStats" onclick="switchTab('stats')">错题与成绩</button>
+    <button class="tab-btn" id="navFriends" onclick="switchTab('friends')">好友</button>
+  </nav>
+
+  <!-- 结算弹窗 -->
+  <div class="modal-backdrop" id="winModal">
+    <div class="modal">
+      <div style="font-size:34px;">🎉</div>
+      <h3 style="margin:6px 0 4px;">闯关成功！</h3>
+      <p style="margin:0;color:#64748b;font-size:14px;" id="winSummary"></p>
+      <div class="mistake-list" id="winMistakes"></div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:14px;">
+        <button class="pill-btn" onclick="closeWinModal()">关闭</button>
+        <button class="primary-btn" onclick="closeWinModal(); startGame();">再来一局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 发起方等待好友接受弹窗 -->
+  <div class="modal-backdrop" id="duelWaitingModal">
+    <div class="modal" style="text-align:center;">
+      <div style="font-size:34px;">⏳</div>
+      <h3 style="margin:6px 0 6px;color:#c62828;">等待好友接受邀请</h3>
+      <p id="duelWaitingText" style="margin:0 0 16px;font-size:14px;color:#475569;">正在等待对方回应，接受后将双边同时开始...</p>
+      <button class="pill-btn" style="padding:8px 18px;" onclick="closeWaitingModal()">先逛逛</button>
+    </div>
+  </div>
+
+  <!-- 好友对战实时邀请弹窗 -->
+  <div class="modal-backdrop" id="duelInviteModal">
+    <div class="modal" style="text-align:center;">
+      <div style="font-size:34px;">⚔️</div>
+      <h3 style="margin:6px 0 6px;color:#c62828;">收到好友对战邀请</h3>
+      <p id="duelInviteText" style="margin:0 0 16px;font-size:14px;color:#475569;"></p>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button class="pill-btn" style="padding:10px 18px;" onclick="handleInviteModal(false)">暂不接受</button>
+        <button class="primary-btn" onclick="handleInviteModal(true)">接受对战</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 首次进入填写玩家ID弹窗 -->
+  <div class="modal-backdrop" id="loginModal">
+    <div class="modal" style="text-align:center;">
+      <img src="logo.jpg" alt="小学生" style="width:64px;height:64px;border-radius:16px;margin-bottom:8px;box-shadow:0 4px 12px rgba(229,57,53,.2);" />
+      <h3 style="margin:4px 0 6px;color:#c62828;">欢迎来到「小学生」</h3>
+      <p id="loginHint" style="margin:0 0 12px;font-size:13px;color:#64748b;">请设置一个唯一的玩家 ID（确认后不可更改）</p>
+      <input type="text" id="loginPlayerIdInput" style="width:100%;margin-bottom:8px;text-align:center;font-size:15px;" placeholder="例如：小明 或 player01" onkeydown="if(event.key==='Enter')submitPlayerLogin()" />
+      <div id="loginErr" style="color:#c62828;font-size:12px;min-height:18px;margin-bottom:8px;"></div>
+      <button class="primary-btn" id="loginSubmitBtn" style="width:100%;" onclick="submitPlayerLogin()">创建并进入游戏</button>
+      <div style="margin-top:10px;">
+        <button type="button" id="loginModeToggle" style="border:none;background:none;color:#1a73e8;font-size:12px;cursor:pointer;text-decoration:underline;" onclick="toggleLoginMode()">已有玩家 ID？点此直接进入</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const apiBase = location.protocol.startsWith('http')
+      ? location.origin
+      : 'http://47.117.244.203:8089';
+
+    let playerId = (localStorage.getItem('xxs_player_id') || '').trim();
+    let loginMode = 'register';
+    let currentUser = null;
+    let isOffline = false;
+    let voiceEnabled = localStorage.getItem('xxs_voice') !== '0';
+
+    const OFFLINE_BOOKS = [
+      { id: -1, name: '离线词库 · 小学一年级', words: [
+        ['one','一'],['two','二'],['three','三'],['red','红色'],['blue','蓝色'],['yellow','黄色'],
+        ['book','书'],['pen','钢笔'],['pencil','铅笔'],['bag','书包'],['eye','眼睛'],['ear','耳朵'],
+        ['apple','苹果'],['banana','香蕉'],['cat','猫'],['dog','狗'],['bird','鸟'],['sun','太阳']
+      ]},
+      { id: -2, name: '离线词库 · 小学二年级', words: [
+        ['tiger','老虎'],['panda','熊猫'],['monkey','猴子'],['milk','牛奶'],['bread','面包'],['cake','蛋糕'],
+        ['family','家庭'],['home','家'],['happy','开心的'],['tall','高的'],['run','跑'],['swim','游泳'],
+        ['park','公园'],['zoo','动物园'],['train','火车'],['plane','飞机']
+      ]},
+      { id: -3, name: '离线词库 · 小学三年级', words: [
+        ['classroom','教室'],['teacher','老师'],['student','学生'],['friend','朋友'],['school','学校'],
+        ['ruler','尺子'],['eraser','橡皮'],['watermelon','西瓜'],['strawberry','草莓'],['giraffe','长颈鹿'],
+        ['eleven','十一'],['twelve','十二'],['today','今天'],['tomorrow','明天'],['China','中国']
+      ]},
+      { id: -4, name: '离线词库 · 小学四年级', words: [
+        ['bedroom','卧室'],['kitchen','厨房'],['English','英语'],['math','数学'],['sunny','晴朗的'],
+        ['rainy','下雨的'],['warm','温暖的'],['jacket','夹克'],['sweater','毛衣'],['breakfast','早餐'],
+        ['lunch','午餐'],['dinner','晚餐'],['library','图书馆'],['playground','操场']
+      ]},
+      { id: -5, name: '离线词库 · 小学五年级', words: [
+        ['polite','有礼貌的'],['helpful','乐于助人的'],['clever','聪明的'],['Monday','星期一'],['weekend','周末'],
+        ['healthy','健康的'],['delicious','美味的'],['mountain','高山'],['river','河流'],['forest','森林'],
+        ['spring','春天'],['summer','夏天'],['autumn','秋天'],['winter','冬天']
+      ]},
+      { id: -6, name: '离线词库 · 小学六年级', words: [
+        ['subway','地铁'],['hospital','医院'],['museum','博物馆'],['scientist','科学家'],['pilot','飞行员'],
+        ['excited','兴奋的'],['stronger','更强壮的'],['dictionary','词典'],['hobby','爱好'],['hiking','远足'],
+        ['travel','旅行'],['dream','梦想'],['earth','地球'],['protect','保护']
+      ]}
+    ];
+
+    function buildOfflineLevel(words, cols = 4) {
+      const cardsArr = [];
+      words.forEach((w, idx) => {
+        const wid = w.id || (idx + 1);
+        cardsArr.push({ wordId: wid, side: 'en', text: w.en });
+        cardsArr.push({ wordId: wid, side: 'zh', text: w.zh });
+      });
+      for (let i = cardsArr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cardsArr[i], cardsArr[j]] = [cardsArr[j], cardsArr[i]];
+      }
+      const rows = Math.ceil(cardsArr.length / cols);
+      const total = rows * cols;
+      while (cardsArr.length < total) cardsArr.push(null);
+      return { cols, rows, cards: cardsArr.map((c, idx) => c ? { ...c, index: idx } : null) };
+    }
+
+    function speakWord(text) {
+      if (!voiceEnabled || !window.speechSynthesis || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'en-US';
+        u.rate = 0.92;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      localStorage.setItem('xxs_voice', voiceEnabled ? '1' : '0');
+      const btn = document.getElementById('voiceBtn');
+      btn.textContent = `发音: ${voiceEnabled ? '开' : '关'}`;
+      btn.classList.toggle('active', voiceEnabled);
+    }
+
+    let levelCount = 6;
+    let memoryMode = false;
+    let gameId = null;
+    let activeDuelId = null;
+    let duelPollTimer = null;
+    let bgDuelSyncTimer = null;
+    let sseSource = null;
+    let promptedDuelIds = new Set();
+    let currentInviteDuelId = null;
+    let cards = [];
+    let selected = [];
+    let matched = new Set();
+    let flipped = new Set();
+    let wrongIndex = -1;
+    let combo = 0;
+    let score = 0;
+    let mistakes = [];
+    let startTime = 0;
+    let timerId = null;
+    let comboTimer = null;
+    let lock = false;
+
+    // 轻量音效（Web Audio API）
+    const audioCtx = window.AudioContext ? new AudioContext() : null;
+    function playTone(freq, dur = 0.12, type = 'sine') {
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    }
+    function soundOk() { playTone(660, 0.1); setTimeout(() => playTone(880, 0.14), 70); }
+    function soundErr() { playTone(210, 0.18, 'triangle'); }
+
+    async function api(path, opts = {}) {
+      const controller = new AbortController();
+      const timeoutMs = opts.timeoutMs || 4000;
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(apiBase + path, {
+          headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+          signal: controller.signal,
+          ...opts,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || '请求失败');
+        return data;
+      } catch (e) {
+        if (e && e.name === 'AbortError') {
+          const err = new Error('连接服务器超时');
+          err.isNetwork = true;
+          throw err;
+        }
+        if (e && (e.message === 'Failed to fetch' || e.name === 'TypeError')) {
+          e.isNetwork = true;
+        }
+        throw e;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function setNetMode(offline) {
+      isOffline = offline;
+      document.getElementById('netBadge').style.display = offline ? 'inline-block' : 'none';
+    }
+
+    function enterOfflineMode() {
+      setNetMode(true);
+      document.getElementById('loginModal').classList.remove('open');
+      document.getElementById('playerLabel').textContent = `${playerId || '小队员'} (离线)`;
+      const sel = document.getElementById('bookSelect');
+      sel.innerHTML = '';
+      OFFLINE_BOOKS.forEach((b) => {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        opt.textContent = `${b.name} (${b.words.length}词)`;
+        sel.appendChild(opt);
+      });
+    }
+
+    async function retryOnline() {
+      const btn = document.getElementById('netBadge');
+      btn.textContent = '重连中...';
+      await init();
+      if (isOffline) {
+        btn.textContent = '离线模式 · 重连';
+        alert('暂时仍无法连接服务器，已保留在离线游戏机模式（单机玩法可正常游玩）');
+      } else {
+        alert('已成功恢复在线连接！');
+      }
+    }
+
+    async function init() {
+      const vBtn = document.getElementById('voiceBtn');
+      vBtn.textContent = `发音: ${voiceEnabled ? '开' : '关'}`;
+      vBtn.classList.toggle('active', voiceEnabled);
+
+      if (!playerId) {
+        document.getElementById('playerLabel').textContent = '请先填写玩家 ID';
+        document.getElementById('loginModal').classList.add('open');
+        return;
+      }
+      document.getElementById('playerLabel').textContent = `玩家: ${playerId}`;
+      try {
+        const loginRes = await api('/api/users/login', {
+          method: 'POST',
+          body: JSON.stringify({ deviceId: playerId, nickname: playerId, mode: 'login' }),
+        });
+        setNetMode(false);
+        document.getElementById('loginModal').classList.remove('open');
+        currentUser = loginRes.user;
+        const booksRes = await api('/api/wordbooks');
+        const sel = document.getElementById('bookSelect');
+        sel.innerHTML = '';
+        booksRes.wordbooks.forEach((b) => {
+          const opt = document.createElement('option');
+          opt.value = b.id;
+          opt.textContent = `${b.name} (${b.word_count}词)`;
+          sel.appendChild(opt);
+        });
+        connectEvents();
+        startBgDuelSync();
+      } catch (e) {
+        if (e.message && e.message.includes('未找到玩家')) {
+          try {
+            // 若是离线建的本地ID首次连上网，自动尝试补注册
+            const regRes = await api('/api/users/login', {
+              method: 'POST',
+              body: JSON.stringify({ deviceId: playerId, nickname: playerId, mode: 'register' }),
+            });
+            currentUser = regRes.user;
+            return await init();
+          } catch (_) {
+            playerId = '';
+            localStorage.removeItem('xxs_player_id');
+            document.getElementById('loginModal').classList.add('open');
+            return;
+          }
+        }
+        enterOfflineMode();
+      }
+    }
+
+    function setLevelCount(n, btn) {
+      levelCount = n;
+      document.querySelectorAll('[data-count]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      startGame();
+    }
+
+    function toggleMemory() {
+      memoryMode = !memoryMode;
+      const btn = document.getElementById('memoryBtn');
+      btn.textContent = `记忆翻牌: ${memoryMode ? '开' : '关'}`;
+      btn.classList.toggle('active', memoryMode);
+      startGame();
+    }
+
+    async function startGame() {
+      const bookId = document.getElementById('bookSelect').value;
+      if (!bookId) return;
+      clearInterval(timerId);
+      clearTimeout(comboTimer);
+
+      let levelData;
+      if (isOffline || !currentUser || Number(bookId) < 0) {
+        const book = OFFLINE_BOOKS.find((b) => b.id === Number(bookId)) || OFFLINE_BOOKS[0];
+        const pool = [...book.words].sort(() => Math.random() - 0.5).slice(0, levelCount)
+          .map(([en, zh], i) => ({ id: i + 1, en, zh }));
+        gameId = null;
+        levelData = buildOfflineLevel(pool, 4);
+      } else {
+        try {
+          const data = await api('/api/games', {
+            method: 'POST',
+            body: JSON.stringify({
+              userId: currentUser.id,
+              bookId: Number(bookId),
+              count: levelCount,
+              cols: 4,
+              memoryMode,
+            }),
+          });
+          gameId = data.gameId;
+          levelData = data.level;
+        } catch (e) {
+          enterOfflineMode();
+          return startGame();
+        }
+      }
+
+      cards = levelData.cards;
+      selected = [];
+      matched = new Set();
+      flipped = new Set();
+      wrongIndex = -1;
+      combo = 0;
+      score = 0;
+      mistakes = [];
+      lock = false;
+      startTime = Date.now();
+
+      updateHud();
+      renderBoard();
+      timerId = setInterval(() => {
+        const sec = Math.floor((Date.now() - startTime) / 1000);
+        document.getElementById('timeVal').textContent = sec + 's';
+      }, 500);
+    }
+
+    function updateHud() {
+      document.getElementById('scoreVal').textContent = score;
+      const mult = Math.min(1 + 0.2 * Math.max(0, combo - 1), 3);
+      document.getElementById('comboVal').textContent = mult.toFixed(1) + '×';
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('board');
+      board.innerHTML = '';
+      cards.forEach((card) => {
+        const div = document.createElement('div');
+        if (!card) {
+          div.className = 'cell empty';
+          board.appendChild(div);
+          return;
+        }
+        const isMatched = matched.has(card.index);
+        const isSelected = selected.includes(card.index);
+        const isFlipped = flipped.has(card.index);
+        const showFace = !memoryMode || isFlipped || isMatched;
+
+        div.className = 'cell' +
+          (isMatched ? ' matched' : '') +
+          (isSelected ? ' selected' : '') +
+          (memoryMode && isFlipped && !isMatched ? ' flipped' : '') +
+          (!showFace ? ' hidden-back' : '') +
+          (wrongIndex === card.index ? ' wrong' : '');
+
+        if (showFace && !isMatched) {
+          const span = document.createElement('span');
+          const isLong = card.text.length > 8;
+          span.className = `txt ${card.side}` + (isLong ? ' small' : '');
+          span.textContent = card.text;
+          div.appendChild(span);
+        }
+        div.onclick = () => onTap(card);
+        board.appendChild(div);
+      });
+    }
+
+    function onTap(card) {
+      if (!card || lock || matched.has(card.index)) return;
+      if (card.side === 'en') speakWord(card.text);
+      if (memoryMode && !flipped.has(card.index)) {
+        flipped.add(card.index);
+      }
+
+      if (selected.length === 1 && selected[0] === card.index) {
+        selected = [];
+        renderBoard();
+        return;
+      }
+
+      if (selected.length === 0) {
+        selected = [card.index];
+        renderBoard();
+        return;
+      }
+
+      selected.push(card.index);
+      const [i1, i2] = selected;
+      const c1 = cards[i1];
+      const c2 = cards[i2];
+
+      if (c1.wordId === c2.wordId) {
+        soundOk();
+        lock = true;
+        renderBoard();
+        setTimeout(() => {
+          matched.add(i1);
+          matched.add(i2);
+          selected = [];
+          lock = false;
+          combo++;
+          const mult = Math.min(1 + 0.2 * (combo - 1), 3);
+          score += Math.round(10 * mult);
+          clearTimeout(comboTimer);
+          comboTimer = setTimeout(() => { combo = 0; updateHud(); }, 2000);
+          updateHud();
+          renderBoard();
+          checkWin();
+        }, 180);
+      } else {
+        soundErr();
+        lock = true;
+        wrongIndex = i2;
+        combo = 0;
+        updateHud();
+        mistakes.push({ wordId: c1.wordId, en: c1.side === 'en' ? c1.text : c2.text, zh: c1.side === 'zh' ? c1.text : c2.text });
+        renderBoard();
+        setTimeout(() => {
+          wrongIndex = -1;
+          selected = [];
+          if (memoryMode) flipped = new Set();
+          lock = false;
+          renderBoard();
+        }, 420);
+      }
+    }
+
+    async function checkWin() {
+      const totalCards = cards.filter(Boolean).length;
+      if (matched.size < totalCards) return;
+
+      clearInterval(timerId);
+      const duration = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+      const timeBonus = Math.max(0, 60 - duration);
+      const finalScore = score + timeBonus;
+
+      if (activeDuelId) {
+        const res = await api(`/api/duels/${activeDuelId}/finish`, {
+          method: 'POST',
+          body: JSON.stringify({ userId: currentUser.id, score: finalScore, duration }),
+        });
+        showDuelResult(res.duel, finalScore, duration);
+        return;
+      }
+
+      if (isOffline || !gameId) {
+        const offStats = JSON.parse(localStorage.getItem('xxs_off_word_stats') || '{"games":0,"best":0,"totalDur":0,"mistakes":[]}');
+        offStats.games += 1;
+        offStats.best = Math.max(offStats.best, finalScore);
+        offStats.totalDur += duration;
+        mistakes.forEach((m) => {
+          const hit = offStats.mistakes.find((x) => x.en === m.en);
+          if (hit) hit.count += 1;
+          else offStats.mistakes.unshift({ en: m.en, zh: m.zh, count: 1 });
+        });
+        offStats.mistakes = offStats.mistakes.slice(0, 30);
+        localStorage.setItem('xxs_off_word_stats', JSON.stringify(offStats));
+      } else {
+        try {
+          await api(`/api/games/${gameId}/finish`, {
+            method: 'POST',
+            body: JSON.stringify({ score: finalScore, duration, mistakes }),
+          });
+        } catch (e) {
+          console.warn(e);
+        }
+      }
+
+      document.getElementById('winSummary').textContent =
+        `总分 ${finalScore}（基础 ${score} + 速度奖励 ${timeBonus}），用时 ${duration} 秒`;
+      const ml = document.getElementById('winMistakes');
+      if (mistakes.length === 0) {
+        ml.innerHTML = '<div style="color:#2e7d32;font-size:14px;text-align:center;">太棒了！本局零失误！</div>';
+      } else {
+        ml.innerHTML = '<div style="font-size:12px;color:#64748b;margin-bottom:4px;">本局配错单词：</div>' +
+          mistakes.map((m) => `<div class="mistake-item"><b>${m.en || ''}</b><span>${m.zh || ''}</span></div>`).join('');
+      }
+      document.getElementById('winModal').classList.add('open');
+    }
+
+    function closeWinModal() { document.getElementById('winModal').classList.remove('open'); }
+
+    function switchTab(tab) {
+      document.getElementById('tab-arcade').style.display = tab === 'arcade' ? 'flex' : 'none';
+      document.getElementById('tab-game').style.display = tab === 'game' ? 'flex' : 'none';
+      document.getElementById('tab-math').style.display = tab === 'math' ? 'flex' : 'none';
+      document.getElementById('tab-stats').style.display = tab === 'stats' ? 'flex' : 'none';
+      document.getElementById('tab-friends').style.display = tab === 'friends' ? 'flex' : 'none';
+      document.getElementById('navArcade').classList.toggle('active', tab === 'arcade' || tab === 'game' || tab === 'math');
+      document.getElementById('navStats').classList.toggle('active', tab === 'stats');
+      document.getElementById('navFriends').classList.toggle('active', tab === 'friends');
+      if (tab === 'stats') loadStats();
+      if (tab === 'friends') { loadFriends(); loadDuels(); }
+    }
+
+    function backToArcade() {
+      if (activeDuelId) exitDuel(false);
+      switchTab('arcade');
+    }
+
+    async function openWordGame(useMemory) {
+      memoryMode = !!useMemory;
+      const btn = document.getElementById('memoryBtn');
+      btn.textContent = `记忆翻牌: ${memoryMode ? '开' : '关'}`;
+      btn.classList.toggle('active', memoryMode);
+      switchTab('game');
+      await startGame();
+    }
+
+    // 口算大冒险逻辑
+    let mathLevel = 1, mathIdx = 0, mathScore = 0, mathCombo = 0, mathAnswer = 0, mathLock = false;
+    function openMathGame() {
+      switchTab('math');
+      startMathRound();
+    }
+    function setMathLevel(lv, btn) {
+      mathLevel = lv;
+      document.querySelectorAll('#tab-math .level-pills .pill-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      startMathRound();
+    }
+    function startMathRound() {
+      mathIdx = 0; mathScore = 0; mathCombo = 0; mathLock = false;
+      nextMathQ();
+    }
+    function nextMathQ() {
+      if (mathIdx >= 10) {
+        const ms = JSON.parse(localStorage.getItem('xxs_math_stats') || '{"count":0,"best":0,"last":0}');
+        ms.count += 1;
+        ms.best = Math.max(ms.best, mathScore);
+        ms.last = mathScore;
+        localStorage.setItem('xxs_math_stats', JSON.stringify(ms));
+        document.getElementById('mathQuestion').textContent = `🎉 挑战完成！总分 ${mathScore}`;
+        document.getElementById('mathOptions').innerHTML =
+          `<button class="primary-btn" style="grid-column:1/-1;" onclick="startMathRound()">再玩一轮</button>`;
+        return;
+      }
+      mathIdx++;
+      document.getElementById('mathProgress').textContent = `${mathIdx}/10`;
+      document.getElementById('mathScore').textContent = mathScore;
+      document.getElementById('mathCombo').textContent = mathCombo;
+
+      let a, b, op, ans;
+      if (mathLevel === 1) {
+        op = Math.random() > 0.5 ? '+' : '-';
+        a = Math.floor(Math.random() * 9) + 1;
+        b = Math.floor(Math.random() * 9) + 1;
+        if (op === '-' && a < b) [a, b] = [b, a];
+        ans = op === '+' ? a + b : a - b;
+      } else if (mathLevel === 2) {
+        op = Math.random() > 0.5 ? '+' : '-';
+        a = Math.floor(Math.random() * 80) + 10;
+        b = Math.floor(Math.random() * 50) + 5;
+        if (op === '-' && a < b) [a, b] = [b, a];
+        ans = op === '+' ? a + b : a - b;
+      } else {
+        if (Math.random() > 0.4) {
+          op = '×';
+          a = Math.floor(Math.random() * 8) + 2;
+          b = Math.floor(Math.random() * 8) + 2;
+          ans = a * b;
+        } else {
+          op = '÷';
+          b = Math.floor(Math.random() * 8) + 2;
+          ans = Math.floor(Math.random() * 8) + 2;
+          a = b * ans;
+        }
+      }
+      mathAnswer = ans;
+      document.getElementById('mathQuestion').textContent = `${a} ${op} ${b} = ?`;
+
+      const opts = new Set([ans]);
+      while (opts.size < 4) {
+        const delta = Math.floor(Math.random() * 9) - 4;
+        const cand = Math.max(0, ans + (delta === 0 ? 3 : delta));
+        opts.add(cand);
+      }
+      const arr = Array.from(opts).sort(() => Math.random() - 0.5);
+      document.getElementById('mathOptions').innerHTML = arr.map((v) =>
+        `<button class="math-opt-btn" onclick="tapMathOpt(${v}, this)">${v}</button>`
+      ).join('');
+    }
+    function tapMathOpt(val, btn) {
+      if (mathLock) return;
+      mathLock = true;
+      if (val === mathAnswer) {
+        soundOk();
+        btn.classList.add('ok');
+        mathCombo++;
+        mathScore += 10 + (mathCombo - 1) * 2;
+      } else {
+        soundErr();
+        btn.classList.add('err');
+        mathCombo = 0;
+      }
+      setTimeout(() => { mathLock = false; nextMathQ(); }, 420);
+    }
+
+    let myFriendIds = new Set();
+
+    async function loadFriends() {
+      const box = document.getElementById('friendsListContainer');
+      if (isOffline || !currentUser) {
+        box.innerHTML = '<div style="color:#e65100;font-size:13px;">当前为离线模式，恢复网络连接后即可添加好友与发起 1v1 实时对战。</div>';
+        return;
+      }
+      const data = await api(`/api/users/${currentUser.id}/friends`);
+      myFriendIds = new Set(data.friends.map((f) => f.id));
+      const box = document.getElementById('friendsListContainer');
+      if (!data.friends.length) {
+        box.innerHTML = '<div style="color:#94a3b8;font-size:13px;">还没有好友，快去搜索玩家 ID 添加吧！</div>';
+        return;
+      }
+      box.innerHTML = data.friends.map((f, idx) =>
+        `<div class="list-item">
+          <div><b>#${idx + 1} ${f.nickname}</b> <small style="color:#64748b;">最高 ${f.best_score} 分</small></div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="pill-btn active" style="padding:4px 10px;font-size:12px;" onclick="inviteDuel(${f.id}, '${f.nickname.replace(/'/g, "\\'")}')">邀请对战</button>
+            <button class="pill-btn" style="padding:4px 8px;font-size:11px;" onclick="removeFriend(${f.id})">删除</button>
+          </div>
+        </div>`
+      ).join('');
+    }
+
+    function closeWaitingModal() {
+      document.getElementById('duelWaitingModal').classList.remove('open');
+    }
+
+    function connectEvents() {
+      if (!currentUser || !window.EventSource) return;
+      if (sseSource) {
+        sseSource.close();
+        sseSource = null;
+      }
+      sseSource = new EventSource(`${apiBase}/api/events?userId=${currentUser.id}`);
+
+      sseSource.addEventListener('duel_invite', (ev) => {
+        try {
+          const { duel } = JSON.parse(ev.data);
+          if (!duel || activeDuelId) return;
+          promptedDuelIds.add(duel.id);
+          currentInviteDuelId = duel.id;
+          document.getElementById('duelInviteText').textContent =
+            `好友「${duel.challenger_name}」邀请你进行 ${duel.word_count} 词同题对战，是否立即开始？`;
+          document.getElementById('duelInviteModal').classList.add('open');
+        } catch (_) {}
+      });
+
+      sseSource.addEventListener('duel_start', async (ev) => {
+        try {
+          const { duelId } = JSON.parse(ev.data);
+          closeWaitingModal();
+          document.getElementById('duelInviteModal').classList.remove('open');
+          if (duelId && Number(activeDuelId) !== Number(duelId)) {
+            await enterDuel(duelId);
+          }
+        } catch (_) {}
+      });
+
+      sseSource.addEventListener('duel_rejected', () => {
+        closeWaitingModal();
+        alert('好友暂未接受你的对战邀请');
+        loadDuels();
+      });
+
+      sseSource.addEventListener('duel_finish', (ev) => {
+        try {
+          const { duel } = JSON.parse(ev.data);
+          if (duel && document.getElementById('winModal').classList.contains('open')) {
+            const isC = Number(duel.challenger_id) === Number(currentUser.id);
+            const myS = isC ? duel.challenger_score : duel.opponent_score;
+            const myD = isC ? duel.challenger_duration : duel.opponent_duration;
+            if (myS !== null) showDuelResult(duel, myS, myD);
+          }
+        } catch (_) {}
+      });
+
+      sseSource.onerror = () => {
+        if (sseSource) {
+          sseSource.close();
+          sseSource = null;
+        }
+        if (!isOffline && currentUser) {
+          setTimeout(() => connectEvents(), 3000);
+        }
+      };
+    }
+
+    function startBgDuelSync() {
+      clearInterval(bgDuelSyncTimer);
+      bgDuelSyncTimer = setInterval(syncDuelsInBackground, 2000);
+    }
+
+    async function syncDuelsInBackground() {
+      if (!currentUser || activeDuelId) return;
+      try {
+        const data = await api(`/api/users/${currentUser.id}/duels`);
+        const duels = data.duels || [];
+
+        // 1. 发起方检测到对方已接受（status === 'playing' 且自己尚未提交），自动双边同时跳转进入对战！
+        const autoEnter = duels.find((d) =>
+          d.status === 'playing' &&
+          Number(d.challenger_id) === Number(currentUser.id) &&
+          d.challenger_score === null
+        );
+        if (autoEnter) {
+          await enterDuel(autoEnter.id);
+          return;
+        }
+
+        // 2. 被邀请方收到新的待处理邀请，弹出实时邀请框
+        const pendingInvite = duels.find((d) =>
+          d.status === 'pending' &&
+          Number(d.opponent_id) === Number(currentUser.id) &&
+          !promptedDuelIds.has(d.id)
+        );
+        if (pendingInvite) {
+          promptedDuelIds.add(pendingInvite.id);
+          currentInviteDuelId = pendingInvite.id;
+          document.getElementById('duelInviteText').textContent =
+            `好友「${pendingInvite.challenger_name}」邀请你进行 ${pendingInvite.word_count} 词同题对战，是否立即开始？`;
+          document.getElementById('duelInviteModal').classList.add('open');
+        }
+
+        // 3. 更新好友 tab 角标 & 若当前在好友页则实时刷新列表
+        const pendingCount = duels.filter(
+          (d) => d.status === 'pending' && Number(d.opponent_id) === Number(currentUser.id)
+        ).length;
+        document.getElementById('navFriends').textContent = pendingCount > 0 ? `好友 (${pendingCount})` : '好友';
+
+        if (document.getElementById('tab-friends').style.display === 'flex') {
+          renderDuelsList(duels);
+        }
+      } catch (_) {}
+    }
+
+    async function handleInviteModal(accept) {
+      document.getElementById('duelInviteModal').classList.remove('open');
+      if (!currentInviteDuelId) return;
+      const did = currentInviteDuelId;
+      currentInviteDuelId = null;
+      await respondDuel(did, accept);
+    }
+
+    async function loadDuels() {
+      if (isOffline || !currentUser) {
+        document.getElementById('duelsContainer').innerHTML =
+          '<div style="color:#e65100;font-size:13px;">离线模式下暂不支持好友实时对战，点击顶部「离线模式 · 重连」恢复联网后可用。</div>';
+        return;
+      }
+      const data = await api(`/api/users/${currentUser.id}/duels`);
+      renderDuelsList(data.duels || []);
+    }
+
+    function renderDuelsList(duels) {
+      const box = document.getElementById('duelsContainer');
+      if (!duels.length) {
+        box.innerHTML = '<div style="color:#94a3b8;font-size:13px;">暂无对战记录，可在下方好友榜发起邀请！</div>';
+        return;
+      }
+      box.innerHTML = duels.map((d) => {
+        const isChallenger = Number(d.challenger_id) === Number(currentUser.id);
+        const oppName = isChallenger ? d.opponent_name : d.challenger_name;
+        const myDone = isChallenger ? d.challenger_score !== null : d.opponent_score !== null;
+        if (d.status === 'pending' && !isChallenger) {
+          return `<div class="list-item">
+            <div><b>${oppName}</b> 邀请你对战 <small style="color:#64748b;">(${d.word_count}词)</small></div>
+            <div style="display:flex;gap:6px;">
+              <button class="pill-btn active" onclick="respondDuel(${d.id}, true)">接受</button>
+              <button class="pill-btn" onclick="respondDuel(${d.id}, false)">拒绝</button>
+            </div>
+          </div>`;
+        }
+        if (d.status === 'pending' && isChallenger) {
+          return `<div class="list-item">
+            <div>邀请 <b>${oppName}</b> 对战中</div>
+            <span class="badge">等待接受</span>
+          </div>`;
+        }
+        if (d.status === 'playing') {
+          return `<div class="list-item">
+            <div>VS <b>${oppName}</b> <small style="color:#64748b;">(${d.word_count}词)</small></div>
+            ${myDone
+              ? '<span class="badge">等待好友完成</span>'
+              : `<button class="pill-btn active" onclick="enterDuel(${d.id})">进入对战</button>`}
+          </div>`;
+        }
+        if (d.status === 'rejected') {
+          return `<div class="list-item"><div>VS <b>${oppName}</b></div><small style="color:#94a3b8;">已拒绝</small></div>`;
+        }
+        const myS = isChallenger ? d.challenger_score : d.opponent_score;
+        const oppS = isChallenger ? d.opponent_score : d.challenger_score;
+        let tag = '🤝 平局';
+        if (Number(d.winner_id) === Number(currentUser.id)) tag = '🏆 胜利';
+        else if (Number(d.winner_id) > 0) tag = '😅 惜败';
+        return `<div class="list-item">
+          <div><b>${tag}</b> VS ${oppName}</div>
+          <span class="badge">${myS ?? 0} : ${oppS ?? 0}</span>
+        </div>`;
+      }).join('');
+    }
+
+    async function inviteDuel(friendId, friendName) {
+      const bookId = Number(document.getElementById('bookSelect').value || 2);
+      try {
+        const res = await api('/api/duels', {
+          method: 'POST',
+          body: JSON.stringify({
+            challengerId: currentUser.id,
+            opponentId: friendId,
+            bookId,
+            count: levelCount,
+          }),
+        });
+        document.getElementById('duelWaitingText').textContent =
+          `已向「${friendName}」发送对战邀请，对方接受后将双边同时进入对战！`;
+        document.getElementById('duelWaitingModal').classList.add('open');
+        await loadDuels();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function respondDuel(duelId, accept) {
+      await api(`/api/duels/${duelId}/respond`, {
+        method: 'POST',
+        body: JSON.stringify({ userId: currentUser.id, accept }),
+      });
+      if (accept) {
+        await enterDuel(duelId);
+      } else {
+        await loadDuels();
+      }
+    }
+
+    async function enterDuel(duelId) {
+      const res = await api(`/api/duels/${duelId}`);
+      const d = res.duel;
+      const isChallenger = Number(d.challenger_id) === Number(currentUser.id);
+      const oppName = isChallenger ? d.opponent_name : d.challenger_name;
+
+      activeDuelId = duelId;
+      clearInterval(timerId);
+      clearTimeout(comboTimer);
+      clearInterval(duelPollTimer);
+
+      document.getElementById('duelBanner').style.display = 'block';
+      document.getElementById('soloControls').style.display = 'none';
+      document.getElementById('duelBannerText').textContent = `⚔️ 好友对战中：VS ${oppName}`;
+
+      cards = d.layout.cards;
+      selected = [];
+      matched = new Set();
+      flipped = new Set();
+      wrongIndex = -1;
+      combo = 0;
+      score = 0;
+      mistakes = [];
+      lock = false;
+      memoryMode = false;
+      startTime = Date.now();
+
+      switchTab('game');
+      updateHud();
+      renderBoard();
+      timerId = setInterval(() => {
+        const sec = Math.floor((Date.now() - startTime) / 1000);
+        document.getElementById('timeVal').textContent = sec + 's';
+      }, 500);
+    }
+
+    function showDuelResult(duel, myScore, myDuration) {
+      const isChallenger = Number(duel.challenger_id) === Number(currentUser.id);
+      const oppName = isChallenger ? duel.opponent_name : duel.challenger_name;
+      const ml = document.getElementById('winMistakes');
+
+      if (duel.status !== 'finished') {
+        document.getElementById('winSummary').textContent =
+          `你的成绩：${myScore} 分（${myDuration} 秒）`;
+        ml.innerHTML = `<div style="color:#1a73e8;font-size:14px;text-align:center;">等待好友 <b>${oppName}</b> 完成对局中...</div>`;
+        document.getElementById('winModal').classList.add('open');
+
+        clearInterval(duelPollTimer);
+        duelPollTimer = setInterval(async () => {
+          try {
+            const latest = await api(`/api/duels/${duel.id}`);
+            if (latest.duel.status === 'finished') {
+              clearInterval(duelPollTimer);
+              showDuelResult(latest.duel, myScore, myDuration);
+            }
+          } catch (_) {}
+        }, 2000);
+        return;
+      }
+
+      const oppScore = isChallenger ? duel.opponent_score : duel.challenger_score;
+      const oppDur = isChallenger ? duel.opponent_duration : duel.challenger_duration;
+      let title = '🤝 双方平局！';
+      if (Number(duel.winner_id) === Number(currentUser.id)) title = '🏆 对战胜利！';
+      else if (Number(duel.winner_id) > 0) title = '😅 惜败给好友了';
+
+      document.getElementById('winSummary').textContent = `${title}（你 ${myScore}分/${myDuration}s VS ${oppName} ${oppScore}分/${oppDur}s）`;
+      ml.innerHTML = '<div style="text-align:center;font-size:13px;color:#64748b;">可在「好友」页查看全部对战记录</div>';
+      document.getElementById('winModal').classList.add('open');
+      exitDuel(false);
+    }
+
+    function exitDuel(restartSolo = true) {
+      activeDuelId = null;
+      clearInterval(duelPollTimer);
+      document.getElementById('duelBanner').style.display = 'none';
+      document.getElementById('soloControls').style.display = 'block';
+      if (restartSolo) startGame();
+    }
+
+    async function searchFriends() {
+      const resBox = document.getElementById('friendSearchResults');
+      if (isOffline || !currentUser) {
+        resBox.innerHTML = '<div style="color:#e65100;font-size:13px;">离线模式下暂无法搜索在线玩家</div>';
+        return;
+      }
+      const q = document.getElementById('friendSearchInput').value.trim();
+      if (!q) {
+        resBox.innerHTML = '<div style="color:#94a3b8;font-size:13px;">请输入要搜索的玩家 ID</div>';
+        return;
+      }
+      const data = await api(`/api/users/search?q=${encodeURIComponent(q)}&excludeUserId=${currentUser.id}`);
+      if (!data.users.length) {
+        resBox.innerHTML = '<div style="color:#94a3b8;font-size:13px;">未找到匹配的玩家 ID</div>';
+        return;
+      }
+      resBox.innerHTML = data.users.map((u) => {
+        const isFriend = myFriendIds.has(u.id);
+        return `<div class="list-item">
+          <div><b>${u.nickname}</b> <small style="color:#64748b;">最高 ${u.best_score} 分 · ${u.total_games} 局</small></div>
+          ${isFriend
+            ? '<span class="badge">已是好友</span>'
+            : `<button class="pill-btn active" onclick="addFriend(${u.id})">添加好友</button>`}
+        </div>`;
+      }).join('');
+    }
+
+    async function addFriend(friendId) {
+      if (!currentUser) return;
+      try {
+        await api(`/api/users/${currentUser.id}/friends`, {
+          method: 'POST',
+          body: JSON.stringify({ friendId }),
+        });
+        await loadFriends();
+        await searchFriends();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function removeFriend(friendId) {
+      if (!currentUser) return;
+      await api(`/api/users/${currentUser.id}/friends/${friendId}`, { method: 'DELETE' });
+      await loadFriends();
+      if (document.getElementById('friendSearchInput').value.trim()) {
+        await searchFriends();
+      }
+    }
+
+    async function loadStats() {
+      const ms = JSON.parse(localStorage.getItem('xxs_math_stats') || '{"count":0,"best":0,"last":0}');
+      document.getElementById('statMathCount').textContent = ms.count;
+      document.getElementById('statMathBest').textContent = ms.best;
+      document.getElementById('statMathLast').textContent = ms.last;
+
+      const mc = document.getElementById('mistakesContainer');
+      if (isOffline || !currentUser) {
+        const off = JSON.parse(localStorage.getItem('xxs_off_word_stats') || '{"games":0,"best":0,"totalDur":0,"mistakes":[]}');
+        document.getElementById('statGames').textContent = off.games;
+        document.getElementById('statBest').textContent = off.best;
+        document.getElementById('statAvg').textContent = (off.games ? Math.round(off.totalDur / off.games) : 0) + 's';
+        mc.innerHTML = off.mistakes.length
+          ? off.mistakes.map((m) => `<div class="list-item"><div><b>${m.en}</b> · ${m.zh}</div><span class="badge">错 ${m.count} 次</span></div>`).join('')
+          : '<div style="color:#94a3b8;font-size:13px;">暂无离线错题，继续保持！</div>';
+        return;
+      }
+
+      const data = await api(`/api/users/${currentUser.id}/stats`);
+      document.getElementById('statGames').textContent = data.summary.totalGames;
+      document.getElementById('statBest').textContent = data.summary.bestScore;
+      document.getElementById('statAvg').textContent = data.summary.avgDuration + 's';
+      if (!data.topMistakes.length) {
+        mc.innerHTML = '<div style="color:#94a3b8;font-size:13px;">暂无错题，继续保持！</div>';
+      } else {
+        mc.innerHTML = data.topMistakes.map((m) =>
+          `<div class="list-item"><div><b>${m.en}</b> · ${m.zh}</div><span class="badge">错 ${m.count} 次</span></div>`
+        ).join('');
+      }
+    }
+
+    function toggleLoginMode() {
+      loginMode = loginMode === 'register' ? 'login' : 'register';
+      document.getElementById('loginErr').textContent = '';
+      if (loginMode === 'register') {
+        document.getElementById('loginHint').textContent = '请设置一个唯一的玩家 ID（确认后不可更改）';
+        document.getElementById('loginSubmitBtn').textContent = '创建并进入游戏';
+        document.getElementById('loginModeToggle').textContent = '已有玩家 ID？点此直接进入';
+      } else {
+        document.getElementById('loginHint').textContent = '请输入已创建的玩家 ID（无需密码）';
+        document.getElementById('loginSubmitBtn').textContent = '凭 ID 进入游戏';
+        document.getElementById('loginModeToggle').textContent = '新玩家？点此创建唯一 ID';
+      }
+    }
+
+    async function submitPlayerLogin() {
+      const val = document.getElementById('loginPlayerIdInput').value.trim();
+      const errEl = document.getElementById('loginErr');
+      const btn = document.getElementById('loginSubmitBtn');
+      errEl.textContent = '';
+      if (!val) {
+        errEl.textContent = '请输入玩家 ID';
+        return;
+      }
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '正在进入...';
+      try {
+        await api('/api/users/login', {
+          method: 'POST',
+          body: JSON.stringify({ deviceId: val, nickname: val, mode: loginMode }),
+        });
+        playerId = val;
+        localStorage.setItem('xxs_player_id', playerId);
+        await init();
+      } catch (e) {
+        if (e && e.isNetwork) {
+          playerId = val;
+          localStorage.setItem('xxs_player_id', playerId);
+          enterOfflineMode();
+          return;
+        }
+        errEl.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

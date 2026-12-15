@@ -1,0 +1,12 @@
+# Node / Docker runtime data
+server/node_modules/
+server/data/
+*.db
+.env
+
+# Android build artifacts & signing secrets
+*.keystore
+*.jks
+*.apk
+android/build/
+android/out/

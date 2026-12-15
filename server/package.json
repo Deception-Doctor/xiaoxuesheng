@@ -1,0 +1,15 @@
+{
+  "name": "xiaoxuesheng-wordgame",
+  "version": "1.0.0",
+  "description": "小学生 - 单词配对消除游戏后端与管理后台",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@fastify/cors": "^9.0.1",
+    "@fastify/static": "^7.0.4",
+    "fastify": "^4.28.1",
+    "sql.js": "^1.11.0"
+  }
+}

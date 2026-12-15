@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小学生 - 网页端词库管理后台</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+      background: #f5f7fb;
+      color: #1e293b;
+    }
+    header {
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
+    .brand h1 { margin: 0; font-size: 18px; color: #c62828; }
+    .wrap { max-width: 1080px; margin: 20px auto; padding: 0 16px; display: grid; gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+    @media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: #fff; border-radius: 14px; padding: 18px;
+      box-shadow: 0 2px 10px rgba(15,23,42,.05);
+    }
+    .btn {
+      border: 1px solid #cbd5e1; background: #fff; color: #334155;
+      border-radius: 8px; padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { background: #e53935; color: #fff; border-color: #e53935; }
+    .btn-danger { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+    input, textarea {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 8px 10px; font-size: 14px; font-family: inherit;
+    }
+    .book-item {
+      padding: 10px 12px; border-radius: 10px; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 6px; border: 1px solid transparent;
+    }
+    .book-item:hover { background: #f8fafc; }
+    .book-item.active { background: #fff1f2; border-color: #fecdd3; color: #b91c1c; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #f1f5f9; }
+    th { color: #64748b; font-size: 12px; }
+    .preview-box {
+      background: #f8fafc; border-radius: 8px; padding: 8px 10px;
+      font-size: 13px; max-height: 140px; overflow-y: auto; margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="/logo.jpg" alt="小学生" />
+      <div>
+        <h1>小学生 · 词库管理后台</h1>
+        <div style="font-size:12px;color:#64748b;">管理员端口（设置词书、批量导入词汇、查看学生成绩与错题）</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <a href="/download/xiaoxuesheng.apk" class="btn" id="apkLink" style="text-decoration:none;">下载 Android APK</a>
+      <button class="btn" onclick="logout()">退出</button>
+    </div>
+  </header>
+
+  <div class="wrap" id="loginView">
+    <div class="card" style="max-width:380px;margin:40px auto;">
+      <h3 style="margin-top:0;">管理员登录</h3>
+      <p style="font-size:13px;color:#64748b;">默认密码：<code>admin123</code>（可通过 Docker 环境变量 <code>ADMIN_PASSWORD</code> 修改）</p>
+      <input type="password" id="pwdInput" placeholder="请输入管理员密码" onkeydown="if(event.key==='Enter')login()" />
+      <button class="btn btn-primary" style="width:100%;margin-top:12px;padding:10px;" onclick="login()">登录管理后台</button>
+    </div>
+  </div>
+
+  <div class="wrap" id="mainView" style="display:none;">
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-top:0;">词书列表</h3>
+        <div style="display:flex;gap:6px;margin-bottom:12px;">
+          <input type="text" id="newBookName" placeholder="新词书名称，如：三年级上册" />
+          <button class="btn btn-primary" onclick="createBook()" style="white-space:nowrap;">新建</button>
+        </div>
+        <div id="booksList"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;" id="currentBookTitle">请选择词书</h3>
+          <button class="btn btn-danger" id="delBookBtn" style="display:none;" onclick="deleteCurrentBook()">删除此词书</button>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label style="font-size:13px;font-weight:700;">批量导入单词（支持 <code>apple 苹果</code> 或 <code>apple,苹果</code>，每行一个）</label>
+          <textarea id="bulkText" rows="5" style="margin-top:6px;" oninput="renderPreview()" placeholder="apple 苹果&#10;banana,香蕉&#10;teacher 老师"></textarea>
+          <div class="preview-box" id="previewBox">解析预览：等待输入...</div>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button class="btn btn-primary" onclick="importWords(false)">追加导入</button>
+            <button class="btn btn-danger" onclick="importWords(true)">覆盖此词书全部单词</button>
+          </div>
+        </div>
+
+        <h4 style="margin:14px 0 8px;">当前词书词汇</h4>
+        <div style="max-height:320px;overflow-y:auto;">
+          <table>
+            <thead><tr><th>英文</th><th>中文</th><th style="width:70px;">操作</th></tr></thead>
+            <tbody id="wordsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-top:0;">高频错题榜</h3>
+        <table>
+          <thead><tr><th>英文</th><th>中文</th><th>累计错次</th></tr></thead>
+          <tbody id="overviewMistakes"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">学生成绩与最近对局</h3>
+        <table>
+          <thead><tr><th>玩家</th><th>最高分</th><th>总局数</th></tr></thead>
+          <tbody id="overviewUsers"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">最近对局明细 & 系统信息</h3>
+      <div style="font-size:13px;color:#64748b;margin-bottom:10px;">
+        网页端仅用于词库维护、成绩统计查看与系统管理；游戏端请下载安装 <b>Android APK（小学生）</b>。
+      </div>
+      <table>
+        <thead><tr><th>对局ID</th><th>玩家</th><th>得分</th><th>用时</th><th>模式</th><th>完成时间</th></tr></thead>
+        <tbody id="overviewRecent"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('xxs_admin_token') || '';
+    let books = [];
+    let currentBookId = null;
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        ...opts,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': token,
+          ...(opts.headers || {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '请求失败');
+      return data;
+    }
+
+    async function login() {
+      const password = document.getElementById('pwdInput').value;
+      try {
+        const res = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password }) });
+        token = res.token;
+        localStorage.setItem('xxs_admin_token', token);
+        showMain();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('xxs_admin_token');
+      location.reload();
+    }
+
+    async function showMain() {
+      try {
+        await api('/api/admin/overview');
+        document.getElementById('loginView').style.display = 'none';
+        document.getElementById('mainView').style.display = 'grid';
+        await loadBooks();
+        await loadOverview();
+      } catch (e) {
+        document.getElementById('loginView').style.display = 'block';
+        document.getElementById('mainView').style.display = 'none';
+      }
+    }
+
+    async function loadBooks() {
+      const res = await api('/api/wordbooks');
+      books = res.wordbooks;
+      const box = document.getElementById('booksList');
+      box.innerHTML = books.map((b) =>
+        `<div class="book-item ${b.id === currentBookId ? 'active' : ''}" onclick="selectBook(${b.id})">
+          <span>${b.name}</span>
+          <small>${b.word_count}词</small>
+        </div>`
+      ).join('');
+      if (!currentBookId && books.length) selectBook(books[0].id);
+    }
+
+    async function selectBook(id) {
+      currentBookId = id;
+      const b = books.find((x) => x.id === id);
+      document.getElementById('currentBookTitle').textContent = b ? b.name : '词书';
+      document.getElementById('delBookBtn').style.display = b ? 'inline-block' : 'none';
+      const res = await api(`/api/wordbooks/${id}/words`);
+      document.getElementById('wordsTable').innerHTML = res.words.map((w) =>
+        `<tr><td><b>${w.en}</b></td><td>${w.zh}</td><td><button class="btn btn-danger" onclick="delWord(${w.id})">删除</button></td></tr>`
+      ).join('');
+      document.querySelectorAll('.book-item').forEach((el, i) => {
+        el.classList.toggle('active', books[i] && books[i].id === id);
+      });
+    }
+
+    async function createBook() {
+      const name = document.getElementById('newBookName').value.trim();
+      if (!name) return;
+      const res = await api('/api/wordbooks', { method: 'POST', body: JSON.stringify({ name }) });
+      document.getElementById('newBookName').value = '';
+      currentBookId = res.id;
+      await loadBooks();
+      await selectBook(res.id);
+    }
+
+    async function deleteCurrentBook() {
+      if (!currentBookId || !confirm('确定删除这本词书及其所有单词吗？')) return;
+      await api(`/api/wordbooks/${currentBookId}`, { method: 'DELETE' });
+      currentBookId = null;
+      await loadBooks();
+    }
+
+    function parsePreview(text) {
+      return text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+        const p = l.split(/[,，\t\s]+/).filter(Boolean);
+        return p.length >= 2 ? { en: p[0], zh: p.slice(1).join(' ') } : null;
+      }).filter(Boolean);
+    }
+
+    function renderPreview() {
+      const list = parsePreview(document.getElementById('bulkText').value);
+      const box = document.getElementById('previewBox');
+      if (!list.length) { box.textContent = '解析预览：等待输入...'; return; }
+      box.innerHTML = `<b>已识别 ${list.length} 个单词：</b> ` + list.map((w) => `${w.en}→${w.zh}`).join('，');
+    }
+
+    async function importWords(replaceAll) {
+      if (!currentBookId) return alert('请先选择词书');
+      const rawText = document.getElementById('bulkText').value;
+      const res = await api(`/api/wordbooks/${currentBookId}/words`, {
+        method: 'POST',
+        body: JSON.stringify({ rawText, replaceAll }),
+      });
+      document.getElementById('bulkText').value = '';
+      renderPreview();
+      alert(`成功导入 ${res.inserted} 个单词`);
+      await loadBooks();
+      await selectBook(currentBookId);
+    }
+
+    async function delWord(id) {
+      await api(`/api/words/${id}`, { method: 'DELETE' });
+      await loadBooks();
+      await selectBook(currentBookId);
+    }
+
+    async function loadOverview() {
+      const data = await api('/api/admin/overview');
+      document.getElementById('overviewMistakes').innerHTML = data.topMistakes.length
+        ? data.topMistakes.map((m) => `<tr><td><b>${m.en}</b></td><td>${m.zh}</td><td>${m.total_mistakes}</td></tr>`).join('')
+        : '<tr><td colspan="3" style="color:#94a3b8;">暂无错题数据</td></tr>';
+      document.getElementById('overviewUsers').innerHTML = data.users.length
+        ? data.users.map((u) => `<tr><td>${u.nickname}</td><td>${u.best_score}</td><td>${u.total_games}</td></tr>`).join('')
+        : '<tr><td colspan="3" style="color:#94a3b8;">暂无学生游玩记录</td></tr>';
+      document.getElementById('overviewRecent').innerHTML = data.recentGames.length
+        ? data.recentGames.map((g) => `<tr><td>#${g.id}</td><td>${g.nickname || '-'}</td><td><b>${g.score}</b></td><td>${g.duration}s</td><td>${g.memory_mode ? '记忆翻牌' : '明牌'}</td><td>${g.finished_at || ''}</td></tr>`).join('')
+        : '<tr><td colspan="6" style="color:#94a3b8;">暂无已完成对局</td></tr>';
+    }
+
+    if (token) showMain();
+  </script>
+</body>
+</html>
